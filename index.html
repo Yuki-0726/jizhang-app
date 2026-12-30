@@ -37,6 +37,23 @@ summary{font-weight:700;cursor:pointer;color:var(--purple)}
 details p{margin-top:8px;color:var(--muted)}
 footer{text-align:center;color:var(--muted);font-size:14px;padding:10px 20px 44px}
 .update img{width:100%;max-width:420px;display:block;margin:14px auto 0;border-radius:18px}
+.wish{text-align:center}
+.wish details{border:0;padding:0}
+.wish summary{list-style:none;display:inline-block;background:linear-gradient(135deg,var(--green),var(--green2));color:#1a2e05;font-size:20px;font-weight:800;padding:16px 40px;border-radius:999px;box-shadow:0 10px 24px rgba(0,0,0,.18)}
+.wish summary::-webkit-details-marker{display:none}
+.wish form{max-width:560px;margin:22px auto 0;text-align:left}
+.wish label{display:block;font-weight:700;color:var(--purple);margin:14px 0 6px}
+.wish input,.wish textarea{width:100%;box-sizing:border-box;border:2px solid #d9c8f5;border-radius:14px;padding:12px 14px;font:inherit;color:var(--ink);background:#fcfaff}
+.wish textarea{min-height:130px;resize:vertical}
+.wish button{width:100%;margin-top:18px;border:0;cursor:pointer;background:linear-gradient(135deg,var(--purple),var(--purple2));color:#fff;font-size:18px;font-weight:800;padding:14px;border-radius:999px}
+.wish button:disabled{opacity:.55;cursor:wait}
+.wish .note,.wish .status{color:var(--muted);font-size:14px;margin-top:12px;text-align:center}
+.hp{position:absolute!important;left:-9999px!important;width:1px!important;height:1px!important;opacity:0}
+.prev{max-width:560px;margin:26px auto 0;background:#fff8ec;border:1px dashed #e8c98a;border-radius:16px;padding:16px 18px;text-align:left}
+.prev h3{color:#9a6a12;font-size:17px;margin-bottom:6px}
+.prev p{color:var(--muted);font-size:14px}
+.prev a{display:inline-block;margin-top:10px;background:#fff;color:var(--purple);font-weight:800;padding:9px 20px;border:2px solid #d9c8f5;border-radius:999px;text-decoration:none}
+.prev a:active{transform:scale(.97)}
 </style>
 </head>
 <body>
@@ -103,10 +120,69 @@ footer{text-align:center;color:var(--muted);font-size:14px;padding:10px 20px 44p
 <details><summary>可以自動匯入發票或跟電腦同步嗎？</summary><p>不行，這個 App 沒有電子發票自動匯入，也沒有雲端／電腦同步。</p></details>
 </section>
 
-<section style="text-align:center">
-<h2>現在就開始記帳</h2>
-<a class="dl" href="https://github.com/Yuki-0726/jizhang-app/releases/latest/download/jizhang.apk">⬇️ 下載最新版 APK</a>
+<section class="wish">
+<h2>💌 留言許願</h2>
+<details id="wishBox">
+<summary>✏️ 我要許願功能</summary>
+<form id="wishForm" novalidate>
+<label for="wishName">暱稱（可不填）</label>
+<input id="wishName" name="暱稱" maxlength="30" autocomplete="nickname" placeholder="匿名也可以">
+<label for="wishText">許願內容</label>
+<textarea id="wishText" name="許願內容" maxlength="1000" required placeholder="希望新增什麼功能？也可以寫使用心得或問題"></textarea>
+<input class="hp" type="text" name="_honey" tabindex="-1" autocomplete="off" aria-hidden="true">
+<button id="wishSubmit" type="submit">送出許願</button>
+<p class="note">不用註冊、不用登入。請不要填寫電話、地址、帳號密碼等個人資料。</p>
+<p class="status" id="wishStatus" role="status" aria-live="polite"></p>
+</form>
+</details>
+<div class="prev">
+<h3>↩️ 前一版載點（v3.3）</h3>
+<p>最新版是 v4.0；如果新版有問題，可以退回前一版 v3.3。這是退回舊版，安裝前請先匯出備份；舊版可能與新版部分功能衝突，新功能資料可能不顯示。</p>
+<a href="https://github.com/Yuki-0726/jizhang-app/releases/download/v3.3/jizhang.apk">下載 v3.3（舊版）</a>
+</div>
 </section>
+<script>
+// 啟用後填入 FormSubmit 的隨機 alias AJAX 端點，例如：
+// https://formsubmit.co/ajax/<random-alias>
+// 不可填個人信箱，避免公開頁面原始碼洩漏地址。
+const WISH_ENDPOINT = "https://formsubmit.co/ajax/c764de8185ac1bc0c4d6be1c65685678";
+const wishForm = document.getElementById("wishForm");
+const wishStatus = document.getElementById("wishStatus");
+const wishSubmit = document.getElementById("wishSubmit");
+const wishOpenedAt = Date.now();
+wishForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const name = document.getElementById("wishName").value.trim();
+  const text = document.getElementById("wishText").value.trim();
+  const honey = wishForm.elements["_honey"].value;
+  if (honey) return;
+  if (!text) { wishStatus.textContent = "請先寫許願內容。"; return; }
+  if (Date.now() - wishOpenedAt < 3000) { wishStatus.textContent = "送出太快了，請稍等幾秒再試。"; return; }
+  if (!WISH_ENDPOINT) { wishStatus.textContent = "許願功能準備中，暫時還不能送出。"; return; }
+  wishSubmit.disabled = true;
+  wishStatus.textContent = "送出中…";
+  try {
+    const response = await fetch(WISH_ENDPOINT, {
+      method: "POST",
+      headers: {"Content-Type": "application/json", "Accept": "application/json"},
+      body: JSON.stringify({
+        "暱稱": name || "匿名",
+        "許願內容": text,
+        "_subject": "記帳官網許願留言",
+        "_template": "table",
+        "_honey": honey
+      })
+    });
+    if (!response.ok) throw new Error("submit failed");
+    wishForm.reset();
+    wishStatus.textContent = "送出成功，謝謝你的許願！";
+  } catch (_) {
+    wishStatus.textContent = "送出失敗，請稍後再試。";
+  } finally {
+    wishSubmit.disabled = false;
+  }
+});
+</script>
 </main>
 <footer>記帳 App · 資料只存手機 · 不用聯網</footer>
 </body>
